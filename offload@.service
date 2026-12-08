@@ -1,0 +1,9 @@
+[Unit]
+Description=Offload camera card %i to SSD
+After=srv-photos.mount
+Requires=srv-photos.mount
+
+[Service]
+Type=oneshot
+ExecStart=/opt/offloader/offload-card.sh %i
+TimeoutStartSec=4h
