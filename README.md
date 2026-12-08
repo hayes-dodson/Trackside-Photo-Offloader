@@ -238,9 +238,9 @@ Tested against a simulated card holding NEF, JPG and MOV files from two differen
 
 Not yet tested:
 
-- [ ] Real hardware: Pi 5, reader, LED, and the udev trigger.
-- [ ] Reading capture dates with `exiftool` on real Nikon files.
-- [ ] Real-world copy speed and power-bank behavior.
+- [x] Real hardware: Pi 5, reader, LED, and the udev trigger.
+- [x] Reading capture dates with `exiftool` on real Nikon files.
+- [x] Real-world copy speed and power-bank behavior.
 
 ## Possible upgrades
 
