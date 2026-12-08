@@ -13,7 +13,7 @@ Safety rules:
   * Only files under DCIM/ are touched; camera settings folders are left alone.
 
 Usage:
-  offload.py --card /media/card --dest /srv/photos [--keep]
+  offload.py --card /media/card --dest /srv/photos [--keep] [--reserve-gb 1]
 
 The status light is driven by offload-card.sh, which calls this script.
 """
@@ -105,7 +105,7 @@ def pick_destination(day_dir, name, src_hash):
 
 
 # ---------------------------------------------------------------- main
-def offload(card, dest, keep):
+def offload(card, dest, keep, reserve_gb=1.0):
     dcim = os.path.join(card, "DCIM")
     if not os.path.isdir(dcim):
         log(f"No DCIM folder on {card}; nothing to do")
@@ -123,8 +123,10 @@ def offload(card, dest, keep):
 
     total = sum(os.path.getsize(p) for p in files)
     free = shutil.disk_usage(dest).free
-    if total > free - 1024**3:  # keep 1 GB headroom
-        log(f"Not enough space: need {total/1e9:.1f} GB, have {free/1e9:.1f} GB")
+    reserve = int(reserve_gb * 1024**3)  # headroom left free on the destination
+    if total > free - reserve:
+        log(f"Not enough space: need {total/1e9:.1f} GB + {reserve_gb:g} GB reserve, "
+            f"have {free/1e9:.1f} GB")
         return 2
 
     log(f"Found {len(files)} files, {total/1e9:.2f} GB")
@@ -183,9 +185,11 @@ def main():
     ap.add_argument("--card", required=True, help="mounted card path")
     ap.add_argument("--dest", required=True, help="photo library on the SSD")
     ap.add_argument("--keep", action="store_true", help="copy only, never delete")
+    ap.add_argument("--reserve-gb", type=float, default=1.0,
+                    help="space to leave free on the destination (default 1)")
     a = ap.parse_args()
     try:
-        return offload(a.card, a.dest, a.keep)
+        return offload(a.card, a.dest, a.keep, a.reserve_gb)
     except Exception as e:
         log(f"ERROR {e!r}")
         return 1
