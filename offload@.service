@@ -1,7 +1,5 @@
 [Unit]
-Description=Offload camera card %i to SSD
-After=srv-photos.mount
-Requires=srv-photos.mount
+Description=Offload camera card %i
 
 [Service]
 Type=oneshot
