@@ -7,10 +7,16 @@
 set -u
 DEV="/dev/$1"
 CARD=/media/card
-DEST=/srv/photos            # NVMe SSD mount point
+LOG=/var/log/offload.log
+
+# Defaults. Override any of these in /etc/offloader.conf (written by install.sh).
+DEST=/srv/photos            # where photos are saved
+REQUIRE_SSD=yes             # yes: refuse to run unless DEST is a mounted drive
+                            # no:  save to a plain folder (e.g. on the microSD)
+RESERVE_GB=1                # space to always leave free on the destination
 LED_PIN=17                  # GPIO17 (physical pin 11) -> resistor -> LED -> GND
 KEEP=""                     # set to "--keep" to never clear the card
-LOG=/var/log/offload.log
+[ -f /etc/offloader.conf ] && . /etc/offloader.conf
 
 led() { pinctrl set $LED_PIN op "$1" 2>/dev/null; }
 blink() {  # $1 = half-period in seconds; runs until killed
@@ -24,11 +30,15 @@ BLINK_PID=$!
 
 {
   echo "=== $(date) card $DEV ==="
-  mountpoint -q "$DEST" || { echo "SSD not mounted at $DEST"; exit 10; }
+  if [ "$REQUIRE_SSD" = "yes" ]; then
+    mountpoint -q "$DEST" || { echo "SSD not mounted at $DEST"; exit 10; }
+  else
+    mkdir -p "$DEST"
+  fi
   mkdir -p "$CARD"
   # Nikon formats CFexpress cards as exFAT; mount with sync off for speed.
   mount -o rw,noatime "$DEV" "$CARD" || { echo "mount failed"; exit 11; }
-  python3 /opt/offloader/offload.py --card "$CARD" --dest "$DEST" $KEEP
+  python3 /opt/offloader/offload.py --card "$CARD" --dest "$DEST" --reserve-gb "$RESERVE_GB" $KEEP
   RC=$?
   sync
   umount "$CARD" || RC=12
