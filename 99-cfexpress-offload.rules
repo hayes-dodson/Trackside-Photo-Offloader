@@ -1,0 +1,5 @@
+# Start an offload when any USB storage partition with a filesystem appears.
+# The SSD is NVMe (not sd*), so it never matches this rule.
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd[a-z][0-9]", ENV{ID_FS_USAGE}=="filesystem", TAG+="systemd", ENV{SYSTEMD_WANTS}+="offload@%k.service"
+# Turn the LED off when the card (or reader) is pulled.
+ACTION=="remove", SUBSYSTEM=="block", KERNEL=="sd[a-z][0-9]", RUN+="/usr/bin/pinctrl set 17 op dl"
