@@ -1,4 +1,4 @@
-# Trackside Photo Offloader
+# Trackside-Photo-Offloader
 
 A small, battery-powered box that backs up a camera's CFexpress Type B card with no computer or phone. Built around a Raspberry Pi 5 and an NVMe SSD, designed for a Nikon Z6 but it should work with any camera that writes to a `DCIM` folder.
 
@@ -24,6 +24,7 @@ Plug the card (in a USB reader) into the box and it:
 - [Expected speed](#expected-speed)
 - [Power on the go](#power-on-the-go)
 - [Wiring the LED](#wiring-the-led)
+- [Test without an SSD](#test-without-an-ssd)
 - [Software setup](#software-setup)
 - [How photos are sorted](#how-photos-are-sorted)
 - [Safety notes](#safety-notes)
@@ -93,7 +94,37 @@ GPIO17 (physical pin 11) ──[330 Ω]──▶|── GND (physical pin 9)
                           (long leg toward the resistor)
 ```
 
-To use a different pin, change `LED_PIN` in `offload-card.sh` and the pin number in `99-cfexpress-offload.rules`.
+To use a different pin, set `LED_PIN` in `/etc/offloader.conf` and the pin number in `99-cfexpress-offload.rules`.
+
+## Test without an SSD
+
+You can try the whole idea before buying the SSD and M.2 HAT+. In this mode, photos are saved to a folder on the Pi's microSD card instead.
+
+**What you need:** a Raspberry Pi 5, a USB CFexpress reader, a power supply, and a **64 GB or larger microSD card** (an A2-rated card is faster). The LED is optional.
+
+**Setup:** follow [Software setup](#software-setup) but skip steps 2–4 (the SSD steps), then install with:
+
+```bash
+sudo ./install.sh --no-ssd
+```
+
+This writes `/etc/offloader.conf` with test-friendly settings:
+
+```bash
+DEST=/srv/photos   # a plain folder on the microSD card
+REQUIRE_SSD=no     # don't require a mounted drive
+RESERVE_GB=4       # always leave 4 GB free so the OS keeps working
+KEEP="--keep"      # copy-only: the camera card is never cleared
+```
+
+**What's different from the SSD version:**
+
+- **Speed.** The microSD card is the bottleneck. Expect roughly 30–60 MB/s (my estimate), so test with a card holding a few GB, not a full 128 GB card.
+- **Space.** If the photos won't fit with 4 GB to spare, the box refuses to start and shows the error blink. Nothing is copied or deleted.
+- **Copy-only by default.** Once you trust it, set `KEEP=""` in `/etc/offloader.conf` to test clearing the card too.
+- Pull the photos off with `scp` as described in [Getting photos off the box](#getting-photos-off-the-box).
+
+**Switching to the SSD later:** fit the SSD, do steps 2–4 of Software setup, then run `sudo ./install.sh` without the flag. It rewrites `/etc/offloader.conf` for SSD mode, where it refuses to run if the SSD isn't mounted, so photos can't end up on the microSD by mistake. Move any test photos off `/srv/photos` before mounting the SSD there.
 
 ## Software setup
 
@@ -127,15 +158,19 @@ To use a different pin, change `LED_PIN` in `offload-card.sh` and the pin number
    tail -f /var/log/offload.log
    ```
 
-### Copy-only mode
+### Settings
 
-To copy without ever clearing the card, edit `/opt/offloader/offload-card.sh`:
+All settings live in `/etc/offloader.conf`:
 
-```bash
-KEEP="--keep"
-```
+| Setting | Default (SSD mode) | Meaning |
+|---|---|---|
+| `DEST` | `/srv/photos` | Where photos are saved. |
+| `REQUIRE_SSD` | `yes` | Refuse to run unless `DEST` is a mounted drive. |
+| `RESERVE_GB` | `1` | Space always left free on the destination. |
+| `KEEP` | `""` | Set to `"--keep"` for copy-only mode (the card is never cleared). |
+| `LED_PIN` | `17` | GPIO pin for the status LED. |
 
-**Use this mode for your first few outings** until you trust the box.
+**Use copy-only mode for your first few outings** until you trust the box.
 
 ### Running by hand
 
@@ -212,6 +247,7 @@ Not yet tested:
 - Small OLED screen showing progress, file count and free space.
 - Second drive, so the box makes two copies before it clears the card.
 - Wi‑Fi hotspot for previewing photos on a phone in the field.
+- Custom PCB around the Raspberry Pi Compute Module 5 with a built-in battery. See [docs/cm5-carrier-design.md](docs/cm5-carrier-design.md).
 
 ## Off-the-shelf alternative
 
